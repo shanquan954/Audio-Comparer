@@ -129,8 +129,9 @@ ipcMain.handle('update-check', async () => {
   if (VITE_DEV_SERVER_URL) {
     win?.webContents.send('update-status', { status: 'checking' })
     setTimeout(() => {
-      win?.webContents.send('update-status', { status: 'available', version: '0.3.6-dev' })
-    }, 600)
+      const version = '0.3.7-dev'
+      win?.webContents.send('update-status', { status: 'available', version })
+    }, 3000)
     return { status: 'checking' }
   }
   try {
@@ -148,7 +149,7 @@ ipcMain.handle('update-download', async () => {
         win?.webContents.send('update-status', { status: 'downloading', percent })
         if (percent === 100) {
           setTimeout(() => {
-            win?.webContents.send('update-status', { status: 'downloaded', version: '0.3.6-dev' })
+            win?.webContents.send('update-status', { status: 'downloaded', version: '0.3.7-dev' })
           }, 350)
         }
       }, 500 + index * 700)

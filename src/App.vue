@@ -500,6 +500,10 @@ onMounted(async () => {
     }
     if (status.status === 'not-available') {
       notification.info({ message: '已是最新版本', description: `当前版本 ${status.version ?? ''}`, placement: 'bottomLeft' })
+    } else if (status.status === 'available') {
+      notification.info({ message: '发现新版本', description: `新版本 ${status.version ?? '未知版本'} 已可下载`, placement: 'bottomLeft' })
+    } else if (status.status === 'downloaded') {
+      notification.success({ message: '更新下载完成', description: `版本 ${status.version ?? ''} 已下载完成，可重启应用安装`, placement: 'bottomLeft' })
     } else if (status.status === 'restart-dev') {
       notification.info({ message: '开发模式无法重启应用', description: '此操作仅在生产构建中执行重启并安装', placement: 'bottomLeft' })
     } else if (status.status === 'error') {
