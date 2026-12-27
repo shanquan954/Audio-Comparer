@@ -37,6 +37,7 @@
 .status-alert { margin-bottom: 16px; }
 .export-progress { padding: 8px 20px 0; background: #fff; }
 .export-result { margin: 8px 20px 0; }
+.update-result { margin: 8px 20px 0; }
 .export-console { height: 280px; overflow: auto; margin-top: 12px; padding: 12px; border-radius: 6px; background: #111827; color: #d1fae5; font-family: Consolas, monospace; font-size: 12px; line-height: 1.8; white-space: pre-wrap; word-break: break-all; }
 .export-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .scan-status { margin-top: 12px; color: #595959; }

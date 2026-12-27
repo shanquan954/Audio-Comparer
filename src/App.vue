@@ -12,6 +12,8 @@ type ScanResult = { root: string; collections: string[]; keys: string[]; items: 
 const root = ref('')
 const outputRoot = ref('')
 const directExport = ref(false)
+const updateStatus = ref<Record<string, unknown> | null>(null)
+const updateChecking = ref(false)
 const collections = ref<string[]>([])
 const keys = ref<string[]>([])
 const items = ref<AudioItem[]>([])
@@ -284,6 +286,26 @@ async function openExportPath() {
   await invoke<boolean>('audio-compare:open-path', lastExportOutput.value)
 }
 
+async function checkForUpdates() {
+  updateChecking.value = true
+  const result = await invoke<{ status?: string; message?: string }>('update-check')
+  if (result.status === 'disabled-in-dev') {
+    updateChecking.value = false
+    notification.info({ message: '开发模式不检查更新', placement: 'bottomLeft' })
+  } else if (result.status === 'error') {
+    updateChecking.value = false
+    notification.error({ message: '检查更新失败', description: result.message, placement: 'bottomLeft' })
+  }
+}
+
+async function downloadUpdate() {
+  await invoke('update-download')
+}
+
+async function installUpdate() {
+  await invoke('update-install')
+}
+
 function next(direction: number) {
   currentIndex.value = Math.max(0, Math.min(keys.value.length - 1, currentIndex.value + direction))
 }
@@ -378,6 +400,15 @@ watch(exportLogs, () => {
 })
 
 onMounted(async () => {
+  window.ipcRenderer.on('update-status', (_event, status: Record<string, unknown>) => {
+    updateStatus.value = status
+    updateChecking.value = false
+    if (status.status === 'not-available') {
+      notification.info({ message: '已是最新版本', description: `当前版本 ${status.version ?? ''}`, placement: 'bottomLeft' })
+    } else if (status.status === 'error') {
+      notification.error({ message: '检查更新失败', description: String(status.message || '未知错误'), placement: 'bottomLeft' })
+    }
+  })
   window.ipcRenderer.on('audio-compare:scan-progress', (_event, progress: { completed: number; total: number }) => {
     scanProgress.value = progress.total ? Math.round(progress.completed / progress.total * 100) : 100
   })
@@ -442,12 +473,45 @@ onMounted(async () => {
         <a-button @click="chooseAndExport(true)">输出到文件夹</a-button>
         <a-button @click="scan"><template #icon><ReloadOutlined /></template>重新扫描</a-button>
         <a-button type="primary" @click="exportSelected"><template #icon><ExportOutlined /></template>导出已选择</a-button>
+        <a-button :loading="updateChecking" @click="checkForUpdates">检查更新</a-button>
         <a-switch v-model:checked="hoverPlayEnabled" class="hover-play-switch" @change="updateHoverPlay">
           <template #checkedChildren>播放</template>
           <template #unCheckedChildren>关闭</template>
         </a-switch>
       </a-space>
     </a-layout-header>
+
+    <a-alert
+      v-if="updateStatus?.status === 'available'"
+      type="info"
+      show-icon
+      :message="`发现新版本 ${updateStatus.version}`"
+      class="update-result"
+    >
+      <template #action>
+        <a-space>
+          <a-button size="small" type="primary" @click="downloadUpdate">下载更新</a-button>
+        </a-space>
+      </template>
+    </a-alert>
+    <a-alert
+      v-if="updateStatus?.status === 'downloading'"
+      type="info"
+      show-icon
+      :message="`正在下载更新 ${Math.floor(Number(updateStatus.percent || 0))}%`"
+      class="update-result"
+    />
+    <a-alert
+      v-if="updateStatus?.status === 'downloaded'"
+      type="success"
+      show-icon
+      :message="`更新已下载 ${updateStatus.version}`"
+      class="update-result"
+    >
+      <template #action>
+        <a-button size="small" type="primary" @click="installUpdate">重启并安装</a-button>
+      </template>
+    </a-alert>
 
     <a-layout>
       <a-layout-sider v-if="viewMode === 'compare'" width="270" theme="light" class="key-sider">

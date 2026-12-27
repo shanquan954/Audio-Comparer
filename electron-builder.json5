@@ -5,6 +5,13 @@
   "asar": true,
   "productName": "Audio Comparer",
   "icon": "src/assets/icon.png",
+  "publish": [
+    {
+      "provider": "github",
+      "owner": "shanquan954",
+      "repo": "Audio-Comparer"
+    }
+  ],
   "directories": {
     "output": "release/${version}"
   },

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
+import { autoUpdater } from 'electron-updater'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 process.env.APP_ROOT = path.join(__dirname, '..')
@@ -35,6 +36,28 @@ try {
   directExport = fs.readFileSync(directExportConfig, 'utf8').trim() === 'true'
 } catch {}
 let win: BrowserWindow | null = null
+
+if (!VITE_DEV_SERVER_URL) {
+  autoUpdater.autoDownload = false
+  autoUpdater.on('checking-for-update', () => {
+    win?.webContents.send('update-status', { status: 'checking' })
+  })
+  autoUpdater.on('update-available', info => {
+    win?.webContents.send('update-status', { status: 'available', version: info.version })
+  })
+  autoUpdater.on('update-not-available', info => {
+    win?.webContents.send('update-status', { status: 'not-available', version: info.version })
+  })
+  autoUpdater.on('download-progress', progress => {
+    win?.webContents.send('update-status', { status: 'downloading', percent: progress.percent })
+  })
+  autoUpdater.on('update-downloaded', info => {
+    win?.webContents.send('update-status', { status: 'downloaded', version: info.version })
+  })
+  autoUpdater.on('error', error => {
+    win?.webContents.send('update-status', { status: 'error', message: error.message })
+  })
+}
 
 async function scanRoot(root: string) {
   if (!root) return { root: '', collections: [], keys: [], items: [] }
@@ -95,6 +118,27 @@ app.on('activate', () => {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   createWindow()
+  if (!VITE_DEV_SERVER_URL) {
+    setTimeout(() => void autoUpdater.checkForUpdates(), 1500)
+  }
+})
+
+ipcMain.handle('update-check', async () => {
+  if (VITE_DEV_SERVER_URL) return { status: 'disabled-in-dev' }
+  try {
+    await autoUpdater.checkForUpdates()
+    return { status: 'checking' }
+  } catch (error) {
+    return { status: 'error', message: String(error) }
+  }
+})
+ipcMain.handle('update-download', async () => {
+  if (VITE_DEV_SERVER_URL) return false
+  await autoUpdater.downloadUpdate()
+  return true
+})
+ipcMain.handle('update-install', () => {
+  autoUpdater.quitAndInstall()
 })
 
 ipcMain.handle('audio-compare:get-root', () => resourcesRoot)

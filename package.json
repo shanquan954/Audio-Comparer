@@ -2,7 +2,7 @@
   "name": "audio-compare",
   "productName": "Audio Comparer",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
     "ant-design-vue": "^4.2.6",
+    "electron-updater": "^6.6.2",
     "vue": "^3.4.21"
   },
   "devDependencies": {
