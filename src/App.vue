@@ -17,6 +17,7 @@ const appVersion = packageInfo.version
 const updateStatus = ref<Record<string, unknown> | null>(null)
 const updateChecking = ref(false)
 const updateCheckLoading = ref(false)
+const updateRestartLoading = ref(false)
 const updateDownloading = ref(false)
 const updateDisplayPercent = ref(0)
 let updatePercentTarget = 0
@@ -381,6 +382,8 @@ async function downloadUpdate() {
 }
 
 async function installUpdate() {
+  if (updateRestartLoading.value) return
+  updateRestartLoading.value = true
   await invoke('update-install')
 }
 
@@ -495,6 +498,14 @@ onMounted(async () => {
       updateChecking.value = false
       updateCheckLoading.value = false
     }
+    if (status.status === 'restart-dev') {
+      window.setTimeout(() => {
+        updateRestartLoading.value = false
+      }, 800)
+    }
+    if (status.status !== 'downloaded' && status.status !== 'restart-dev') {
+      updateRestartLoading.value = false
+    }
     if (status.status === 'downloading' || status.status === 'downloaded' || status.status === 'error') {
       updateDownloading.value = status.status === 'downloading'
     }
@@ -581,7 +592,7 @@ onUnmounted(() => {
         <a-button @click="scan"><template #icon><ReloadOutlined /></template>重新扫描</a-button>
         <a-button @click="openResourceDownload">下载资源</a-button>
         <a-button
-          :loading="updateCheckLoading"
+          :loading="updateCheckLoading || ((String(updateStatus?.status ?? '') === 'downloaded' || String(updateStatus?.status ?? '') === 'restart-dev') && updateRestartLoading)"
           :disabled="String(updateStatus?.status ?? '') === 'downloading'"
           @click="handleUpdateAction"
         >
