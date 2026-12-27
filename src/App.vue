@@ -3,6 +3,7 @@ import { CheckOutlined, ExportOutlined, FolderOpenOutlined, InfoCircleOutlined, 
 import { notification } from 'ant-design-vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { manualOrder } from './data/manualOrder'
+import packageInfo from '../package.json'
 
 notification.config({ placement: 'bottomLeft' })
 
@@ -12,8 +13,10 @@ type ScanResult = { root: string; collections: string[]; keys: string[]; items: 
 const root = ref('')
 const outputRoot = ref('')
 const directExport = ref(false)
+const appVersion = packageInfo.version
 const updateStatus = ref<Record<string, unknown> | null>(null)
 const updateChecking = ref(false)
+const updateCheckLoading = ref(false)
 const updateDownloading = ref(false)
 const collections = ref<string[]>([])
 const keys = ref<string[]>([])
@@ -302,12 +305,15 @@ async function openExportPath() {
 
 async function checkForUpdates() {
   updateChecking.value = true
+  updateCheckLoading.value = true
   const result = await invoke<{ status?: string; message?: string }>('update-check')
   if (result.status === 'disabled-in-dev') {
     updateChecking.value = false
+    updateCheckLoading.value = false
     notification.info({ message: '开发模式不检查更新', placement: 'bottomLeft' })
   } else if (result.status === 'error') {
     updateChecking.value = false
+    updateCheckLoading.value = false
     notification.error({ message: '检查更新失败', description: result.message, placement: 'bottomLeft' })
   }
 }
@@ -328,6 +334,9 @@ function handleUpdateAction() {
   } else if (status === 'downloaded') {
     void installUpdate()
   } else if (status !== 'downloading') {
+    updateChecking.value = true
+    updateCheckLoading.value = true
+    updateStatus.value = { status: 'checking' }
     void checkForUpdates()
   }
 }
@@ -439,7 +448,13 @@ watch(exportLogs, () => {
 onMounted(async () => {
   window.ipcRenderer.on('update-status', (_event, status: Record<string, unknown>) => {
     updateStatus.value = status
-    updateChecking.value = false
+    if (status.status === 'checking') {
+      updateChecking.value = true
+      updateCheckLoading.value = true
+    } else {
+      updateChecking.value = false
+      updateCheckLoading.value = false
+    }
     if (status.status === 'downloading' || status.status === 'downloaded' || status.status === 'error') {
       updateDownloading.value = status.status === 'downloading'
     }
@@ -502,7 +517,7 @@ onMounted(async () => {
     <a-layout-header class="topbar">
       <div class="topbar-title"></div>
       <a-space class="topbar-actions">
-        <a-button shape="circle" title="查看资源和输出目录" @click="pathInfoVisible = true">
+        <a-button shape="circle" title="查看系统信息" @click="pathInfoVisible = true">
           <template #icon><InfoCircleOutlined /></template>
         </a-button>
         <a-radio-group v-model:value="viewMode" button-style="solid">
@@ -516,7 +531,7 @@ onMounted(async () => {
         <a-button @click="scan"><template #icon><ReloadOutlined /></template>重新扫描</a-button>
         <a-button @click="openResourceDownload">下载资源</a-button>
         <a-button
-          :loading="updateChecking"
+          :loading="updateCheckLoading"
           :disabled="String(updateStatus?.status ?? '') === 'downloading'"
           @click="handleUpdateAction"
         >
@@ -636,12 +651,13 @@ onMounted(async () => {
   </a-layout>
   <a-modal
     v-model:open="pathInfoVisible"
-    title="目录信息"
+    title="系统信息"
     :footer="null"
   >
     <a-descriptions bordered :column="1" size="small">
       <a-descriptions-item label="资源目录">{{ root || '未选择' }}</a-descriptions-item>
       <a-descriptions-item label="输出目录">{{ outputRoot || '未选择' }}</a-descriptions-item>
+      <a-descriptions-item label="版本号">v{{ appVersion }}</a-descriptions-item>
     </a-descriptions>
   </a-modal>
   <a-modal
