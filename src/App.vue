@@ -248,6 +248,10 @@ async function chooseOutputRoot() {
   }
 }
 
+async function openResourceDownload() {
+  await invoke('open-external', 'https://www.jxpoe.cn/voice/index')
+}
+
 async function chooseOutputFolderAndExport() {
   const chosen = await invoke<string | null>('audio-compare:choose-output-root')
   if (!chosen) return
@@ -490,6 +494,7 @@ onMounted(async () => {
         <a-button @click="chooseOutputFolderAndExport"><template #icon><FolderOpenOutlined /></template>输出到文件夹</a-button>
         <a-button @click="exportSelected"><template #icon><ExportOutlined /></template>导出</a-button>
         <a-button @click="scan"><template #icon><ReloadOutlined /></template>重新扫描</a-button>
+        <a-button @click="openResourceDownload">下载资源</a-button>
         <a-button :loading="updateChecking" @click="checkForUpdates">检查更新</a-button>
         <a-switch v-model:checked="hoverPlayEnabled" class="hover-play-switch" @change="updateHoverPlay">
           <template #checkedChildren>播放</template>

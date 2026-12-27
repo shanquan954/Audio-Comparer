@@ -149,6 +149,11 @@ ipcMain.handle('update-install', () => {
 })
 
 ipcMain.handle('audio-compare:get-root', () => resourcesRoot)
+ipcMain.handle('open-external', async (_event, url: string) => {
+  if (!/^https?:\/\//i.test(url)) return false
+  await shell.openExternal(url)
+  return true
+})
 ipcMain.handle('audio-compare:get-output-root', () => outputRoot)
 ipcMain.handle('audio-compare:get-direct-export', () => directExport)
 ipcMain.handle('audio-compare:set-direct-export', (_event, enabled: boolean) => {
@@ -178,7 +183,10 @@ ipcMain.handle('audio-compare:choose-root', async () => {
   return resourcesRoot
 })
 ipcMain.handle('audio-compare:choose-output-root', async () => {
-  const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
+  const result = await dialog.showOpenDialog({
+    properties: ['openDirectory', 'createDirectory'],
+    defaultPath: outputRoot || undefined
+  })
   if (result.canceled) return null
   outputRoot = result.filePaths[0]
   fs.mkdirSync(outputRoot, { recursive: true })
@@ -187,7 +195,10 @@ ipcMain.handle('audio-compare:choose-output-root', async () => {
 })
 ipcMain.handle('audio-compare:export', async (_event, selections: Record<string, string>) => {
   if (!outputRoot) {
-    const result = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: outputRoot || undefined
+    })
     if (result.canceled) return null
     outputRoot = result.filePaths[0]
     fs.mkdirSync(outputRoot, { recursive: true })
