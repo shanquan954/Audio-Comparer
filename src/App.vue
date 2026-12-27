@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { FolderOpenOutlined, ReloadOutlined, ExportOutlined, LeftOutlined, RightOutlined, CheckOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
+import { CheckOutlined, ExportOutlined, FolderOpenOutlined, InfoCircleOutlined, LeftOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons-vue'
 import { notification } from 'ant-design-vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { manualOrder } from './data/manualOrder'
 
 notification.config({ placement: 'bottomLeft' })
@@ -238,12 +238,21 @@ async function chooseRoot() {
   }
 }
 
-async function chooseAndExport(direct: boolean) {
-  await invoke('audio-compare:set-direct-export', direct)
-  directExport.value = direct
+async function chooseOutputRoot() {
+  const chosen = await invoke<string | null>('audio-compare:choose-output-root')
+  if (chosen) {
+    outputRoot.value = chosen
+    await invoke('audio-compare:set-direct-export', false)
+    directExport.value = false
+  }
+}
+
+async function chooseOutputFolderAndExport() {
   const chosen = await invoke<string | null>('audio-compare:choose-output-root')
   if (!chosen) return
   outputRoot.value = chosen
+  await invoke('audio-compare:set-direct-export', true)
+  directExport.value = true
   await exportSelected()
 }
 
@@ -469,10 +478,10 @@ onMounted(async () => {
           <a-radio-button value="compare">选择</a-radio-button>
         </a-radio-group>
         <a-button @click="chooseRoot"><template #icon><FolderOpenOutlined /></template>设置资源路径</a-button>
-        <a-button @click="chooseAndExport(false)">输出到目录</a-button>
-        <a-button @click="chooseAndExport(true)">输出到文件夹</a-button>
+        <a-button @click="chooseOutputRoot"><template #icon><FolderOpenOutlined /></template>设置输出目录</a-button>
+        <a-button @click="chooseOutputFolderAndExport"><template #icon><FolderOpenOutlined /></template>输出到文件夹</a-button>
+        <a-button @click="exportSelected"><template #icon><ExportOutlined /></template>导出</a-button>
         <a-button @click="scan"><template #icon><ReloadOutlined /></template>重新扫描</a-button>
-        <a-button type="primary" @click="exportSelected"><template #icon><ExportOutlined /></template>导出已选择</a-button>
         <a-button :loading="updateChecking" @click="checkForUpdates">检查更新</a-button>
         <a-switch v-model:checked="hoverPlayEnabled" class="hover-play-switch" @change="updateHoverPlay">
           <template #checkedChildren>播放</template>

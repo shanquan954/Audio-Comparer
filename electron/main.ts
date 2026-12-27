@@ -55,7 +55,9 @@ if (!VITE_DEV_SERVER_URL) {
     win?.webContents.send('update-status', { status: 'downloaded', version: info.version })
   })
   autoUpdater.on('error', error => {
-    win?.webContents.send('update-status', { status: 'error', message: error.message })
+    const firstLine = String(error.message || '更新检查失败').split(/\r?\n/)[0]
+    const shortMessage = firstLine.length > 160 ? `${firstLine.slice(0, 160)}...` : firstLine
+    win?.webContents.send('update-status', { status: 'error', message: shortMessage })
   })
 }
 

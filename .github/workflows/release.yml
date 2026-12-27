@@ -36,6 +36,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release/**/Audio Comparer-*.exe
+            release/**/Audio-Comparer-*.exe
             release/**/latest.yml
             release/**/*.blockmap
