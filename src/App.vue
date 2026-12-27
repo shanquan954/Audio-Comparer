@@ -14,6 +14,7 @@ const outputRoot = ref('')
 const directExport = ref(false)
 const updateStatus = ref<Record<string, unknown> | null>(null)
 const updateChecking = ref(false)
+const updateDownloading = ref(false)
 const collections = ref<string[]>([])
 const keys = ref<string[]>([])
 const items = ref<AudioItem[]>([])
@@ -308,6 +309,9 @@ async function checkForUpdates() {
 }
 
 async function downloadUpdate() {
+  if (updateDownloading.value) return
+  updateDownloading.value = true
+  updateStatus.value = { status: 'downloading', percent: 0 }
   await invoke('update-download')
 }
 
@@ -412,10 +416,14 @@ onMounted(async () => {
   window.ipcRenderer.on('update-status', (_event, status: Record<string, unknown>) => {
     updateStatus.value = status
     updateChecking.value = false
+    if (status.status === 'downloading' || status.status === 'downloaded' || status.status === 'error') {
+      updateDownloading.value = status.status === 'downloading'
+    }
     if (status.status === 'not-available') {
       notification.info({ message: '已是最新版本', description: `当前版本 ${status.version ?? ''}`, placement: 'bottomLeft' })
     } else if (status.status === 'error') {
       notification.error({ message: '检查更新失败', description: String(status.message || '未知错误'), placement: 'bottomLeft' })
+      updateDownloading.value = false
     }
   })
   window.ipcRenderer.on('audio-compare:scan-progress', (_event, progress: { completed: number; total: number }) => {
@@ -499,7 +507,9 @@ onMounted(async () => {
     >
       <template #action>
         <a-space>
-          <a-button size="small" type="primary" @click="downloadUpdate">下载更新</a-button>
+          <a-button size="small" type="primary" :disabled="updateDownloading" :loading="updateDownloading" @click="downloadUpdate">
+            {{ updateDownloading ? '准备下载' : '下载更新' }}
+          </a-button>
         </a-space>
       </template>
     </a-alert>

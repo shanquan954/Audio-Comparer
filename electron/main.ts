@@ -136,7 +136,12 @@ ipcMain.handle('update-check', async () => {
 })
 ipcMain.handle('update-download', async () => {
   if (VITE_DEV_SERVER_URL) return false
-  await autoUpdater.downloadUpdate()
+  void autoUpdater.downloadUpdate().catch(error => {
+    win?.webContents.send('update-status', {
+      status: 'error',
+      message: String(error?.message || error)
+    })
+  })
   return true
 })
 ipcMain.handle('update-install', () => {
