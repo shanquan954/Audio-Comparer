@@ -126,7 +126,13 @@ app.whenReady().then(() => {
 })
 
 ipcMain.handle('update-check', async () => {
-  if (VITE_DEV_SERVER_URL) return { status: 'disabled-in-dev' }
+  if (VITE_DEV_SERVER_URL) {
+    win?.webContents.send('update-status', { status: 'checking' })
+    setTimeout(() => {
+      win?.webContents.send('update-status', { status: 'available', version: '0.3.6-dev' })
+    }, 600)
+    return { status: 'checking' }
+  }
   try {
     await autoUpdater.checkForUpdates()
     return { status: 'checking' }
@@ -135,7 +141,20 @@ ipcMain.handle('update-check', async () => {
   }
 })
 ipcMain.handle('update-download', async () => {
-  if (VITE_DEV_SERVER_URL) return false
+  if (VITE_DEV_SERVER_URL) {
+    const progressSteps = [25, 37, 54, 72, 89, 100]
+    progressSteps.forEach((percent, index) => {
+      setTimeout(() => {
+        win?.webContents.send('update-status', { status: 'downloading', percent })
+        if (percent === 100) {
+          setTimeout(() => {
+            win?.webContents.send('update-status', { status: 'downloaded', version: '0.3.6-dev' })
+          }, 350)
+        }
+      }, 500 + index * 700)
+    })
+    return true
+  }
   void autoUpdater.downloadUpdate().catch(error => {
     win?.webContents.send('update-status', {
       status: 'error',
@@ -145,6 +164,10 @@ ipcMain.handle('update-download', async () => {
   return true
 })
 ipcMain.handle('update-install', () => {
+  if (VITE_DEV_SERVER_URL) {
+    win?.webContents.send('update-status', { status: 'restart-dev' })
+    return
+  }
   autoUpdater.quitAndInstall()
 })
 

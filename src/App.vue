@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CheckOutlined, ExportOutlined, FolderOpenOutlined, InfoCircleOutlined, LeftOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons-vue'
 import { notification } from 'ant-design-vue'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { manualOrder } from './data/manualOrder'
 import packageInfo from '../package.json'
 
@@ -18,6 +18,9 @@ const updateStatus = ref<Record<string, unknown> | null>(null)
 const updateChecking = ref(false)
 const updateCheckLoading = ref(false)
 const updateDownloading = ref(false)
+const updateDisplayPercent = ref(0)
+let updatePercentTarget = 0
+let updatePercentTimer: number | undefined
 const collections = ref<string[]>([])
 const keys = ref<string[]>([])
 const items = ref<AudioItem[]>([])
@@ -321,11 +324,37 @@ async function checkForUpdates() {
 const updateButtonText = computed(() => {
   const status = String(updateStatus.value?.status ?? '')
   if (status === 'available') return '下载更新'
-  if (status === 'downloading') return `下载中 ${Math.floor(Number(updateStatus.value?.percent || 0))}%`
+  if (status === 'downloading') return `下载中 ${updateDisplayPercent.value}%`
   if (status === 'downloaded') return '重启应用'
   if (status === 'checking' || updateChecking.value) return '检查中'
   return '检查更新'
 })
+
+function setUpdatePercentTarget(percent: number) {
+  const target = Math.max(0, Math.min(100, Math.floor(Number(percent) || 0)))
+  updatePercentTarget = target
+
+  if (updateDisplayPercent.value > target) {
+    updateDisplayPercent.value = target
+  }
+  if (updatePercentTimer !== undefined || updateDisplayPercent.value >= target) return
+
+  updatePercentTimer = window.setInterval(() => {
+    if (updateDisplayPercent.value < updatePercentTarget) {
+      updateDisplayPercent.value += 1
+    } else {
+      window.clearInterval(updatePercentTimer)
+      updatePercentTimer = undefined
+    }
+  }, 30)
+}
+
+function stopUpdatePercentAnimation() {
+  if (updatePercentTimer !== undefined) {
+    window.clearInterval(updatePercentTimer)
+    updatePercentTimer = undefined
+  }
+}
 
 function handleUpdateAction() {
   const status = String(updateStatus.value?.status ?? '')
@@ -344,6 +373,9 @@ function handleUpdateAction() {
 async function downloadUpdate() {
   if (updateDownloading.value) return
   updateDownloading.value = true
+  stopUpdatePercentAnimation()
+  updateDisplayPercent.value = 0
+  updatePercentTarget = 0
   updateStatus.value = { status: 'downloading', percent: 0 }
   await invoke('update-download')
 }
@@ -447,6 +479,14 @@ watch(exportLogs, () => {
 
 onMounted(async () => {
   window.ipcRenderer.on('update-status', (_event, status: Record<string, unknown>) => {
+    if (status.status === 'downloading') {
+      setUpdatePercentTarget(Number(status.percent || 0))
+    } else if (status.status === 'downloaded') {
+      stopUpdatePercentAnimation()
+      updateDisplayPercent.value = 100
+    } else {
+      stopUpdatePercentAnimation()
+    }
     updateStatus.value = status
     if (status.status === 'checking') {
       updateChecking.value = true
@@ -460,6 +500,8 @@ onMounted(async () => {
     }
     if (status.status === 'not-available') {
       notification.info({ message: '已是最新版本', description: `当前版本 ${status.version ?? ''}`, placement: 'bottomLeft' })
+    } else if (status.status === 'restart-dev') {
+      notification.info({ message: '开发模式无法重启应用', description: '此操作仅在生产构建中执行重启并安装', placement: 'bottomLeft' })
     } else if (status.status === 'error') {
       notification.error({ message: '检查更新失败', description: String(status.message || '未知错误'), placement: 'bottomLeft' })
       updateDownloading.value = false
@@ -509,6 +551,10 @@ onMounted(async () => {
   initialLoading.value = false
   tradeName.value = tradeMappings.value[currentKey.value] || currentKey.value
   overviewMeta.value = await invoke<Array<{ item_name?: unknown; engname?: unknown; item_icon?: unknown; category_label?: unknown }>>('audio-compare:items-meta')
+})
+
+onUnmounted(() => {
+  stopUpdatePercentAnimation()
 })
 </script>
 
