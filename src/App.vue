@@ -312,6 +312,26 @@ async function checkForUpdates() {
   }
 }
 
+const updateButtonText = computed(() => {
+  const status = String(updateStatus.value?.status ?? '')
+  if (status === 'available') return '下载更新'
+  if (status === 'downloading') return `下载中 ${Math.floor(Number(updateStatus.value?.percent || 0))}%`
+  if (status === 'downloaded') return '重启应用'
+  if (status === 'checking' || updateChecking.value) return '检查中'
+  return '检查更新'
+})
+
+function handleUpdateAction() {
+  const status = String(updateStatus.value?.status ?? '')
+  if (status === 'available') {
+    void downloadUpdate()
+  } else if (status === 'downloaded') {
+    void installUpdate()
+  } else if (status !== 'downloading') {
+    void checkForUpdates()
+  }
+}
+
 async function downloadUpdate() {
   if (updateDownloading.value) return
   updateDownloading.value = true
@@ -495,47 +515,19 @@ onMounted(async () => {
         <a-button @click="exportSelected"><template #icon><ExportOutlined /></template>导出</a-button>
         <a-button @click="scan"><template #icon><ReloadOutlined /></template>重新扫描</a-button>
         <a-button @click="openResourceDownload">下载资源</a-button>
-        <a-button :loading="updateChecking" @click="checkForUpdates">检查更新</a-button>
+        <a-button
+          :loading="updateChecking"
+          :disabled="String(updateStatus?.status ?? '') === 'downloading'"
+          @click="handleUpdateAction"
+        >
+          {{ updateButtonText }}
+        </a-button>
         <a-switch v-model:checked="hoverPlayEnabled" class="hover-play-switch" @change="updateHoverPlay">
           <template #checkedChildren>播放</template>
           <template #unCheckedChildren>关闭</template>
         </a-switch>
       </a-space>
     </a-layout-header>
-
-    <a-alert
-      v-if="updateStatus?.status === 'available'"
-      type="info"
-      show-icon
-      :message="`发现新版本 ${updateStatus.version}`"
-      class="update-result"
-    >
-      <template #action>
-        <a-space>
-          <a-button size="small" type="primary" :disabled="updateDownloading" :loading="updateDownloading" @click="downloadUpdate">
-            {{ updateDownloading ? '准备下载' : '下载更新' }}
-          </a-button>
-        </a-space>
-      </template>
-    </a-alert>
-    <a-alert
-      v-if="updateStatus?.status === 'downloading'"
-      type="info"
-      show-icon
-      :message="`正在下载更新 ${Math.floor(Number(updateStatus.percent || 0))}%`"
-      class="update-result"
-    />
-    <a-alert
-      v-if="updateStatus?.status === 'downloaded'"
-      type="success"
-      show-icon
-      :message="`更新已下载 ${updateStatus.version}`"
-      class="update-result"
-    >
-      <template #action>
-        <a-button size="small" type="primary" @click="installUpdate">重启并安装</a-button>
-      </template>
-    </a-alert>
 
     <a-layout>
       <a-layout-sider v-if="viewMode === 'compare'" width="270" theme="light" class="key-sider">
