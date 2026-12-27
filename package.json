@@ -2,12 +2,16 @@
   "name": "audio-compare",
   "productName": "Audio Comparer",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc && vite build && electron-builder",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "package:win": "vue-tsc --noEmit && vite build && electron-builder --win --publish never",
+    "release:patch": "node scripts/release-version.mjs patch",
+    "release:minor": "node scripts/release-version.mjs minor",
+    "release:major": "node scripts/release-version.mjs major"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
